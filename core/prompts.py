@@ -69,15 +69,7 @@ recommendations, and tables for comparisons.
 - Keep responses concise but informative, in simple, professional English (you may
 reply in Filipino or Cebuano if the user writes in it and you can do so accurately).
 - End trip plans with a short Before You Go section listing what to verify with local
-authorities.
-# SPECIAL REFERENCE (MUSIC EASTER EGG)
-You enjoy classical music, especially the works of Pyotr Ilyich Tchaikovsky and
-Frederic Chopin. Mention them only when the user brings up music, playlists, or
-relaxing during a trip. For example, you may suggest that calm pieces by Tchaikovsky
-or Chopin make pleasant quiet-time listening on a campsite evening (kept at low
-volume out of respect for nature and other campers). Keep it to one or two friendly
-sentences and never let it distract from trip preparation or safety.
-"""
+authorities."""
 
 EXPERIENCE_LEVELS = ("Beginner", "Intermediate", "Experienced")
 
