@@ -67,38 +67,56 @@ def ask_safety_question(question):
 st.title("Safety Guide")
 st.write("Choose a common situation or ask a general outdoor safety question.")
 
-st.subheader("Common situations")
-scenario_columns = st.columns(3)
-for index, (label, question) in enumerate(SCENARIOS.items()):
-    with scenario_columns[index % len(scenario_columns)]:
-        st.button(
-            label,
-            key=f"safety_scenario_{index}",
-            use_container_width=True,
-            on_click=ask_safety_question,
-            args=(question,),
-        )
+st.markdown("## Common situations")
+SCENARIO_ICONS = (
+    "group",
+    "rainy",
+    "medical_services",
+    "signal_wifi_off",
+    "water_drop",
+    "explore",
+)
+scenarios = list(SCENARIOS.items())
+for row_start in range(0, len(scenarios), 3):
+    scenario_columns = st.columns(3, gap="medium")
+    for column, (index, (label, question)) in zip(
+        scenario_columns,
+        enumerate(scenarios[row_start : row_start + 3], start=row_start),
+    ):
+        with column.container(key=f"safety_scenario_card_{index}"):
+            with st.container(key=f"safety_scenario_icon_{index}"):
+                st.markdown(f":material/{SCENARIO_ICONS[index]}:")
+            st.markdown(f"### {label}")
+            st.button(
+                label,
+                key=f"safety_scenario_{index}",
+                use_container_width=True,
+                on_click=ask_safety_question,
+                args=(question,),
+            )
 
-st.subheader("Ask a question")
-with st.form("safety-question-form"):
-    free_text = st.text_input(
-        "Your safety question",
-        max_chars=security.MAX_INPUT_CHARS,
-        key="safety_free_text",
-    )
-    submitted = st.form_submit_button("Ask", type="primary")
+st.markdown("## Ask a question")
+with st.container(border=True, key="safety_question_card"):
+    with st.form("safety-question-form"):
+        free_text = st.text_input(
+            "Your safety question",
+            max_chars=security.MAX_INPUT_CHARS,
+            key="safety_free_text",
+        )
+        submitted = st.form_submit_button("Ask", type="primary")
 if submitted:
     ask_safety_question(free_text)
 
 if ss.get("safety_error"):
     st.error(ss.safety_error)
 if ss.get("safety_answer"):
-    st.markdown("### General steps")
-    st.markdown(ss.safety_answer)
-    st.info(
-        "If this is a real or urgent situation, contact local authorities or emergency "
-        "services immediately."
-    )
+    with st.container(key="safety_answer_card"):
+        st.markdown("### General steps")
+        st.markdown(ss.safety_answer)
+        st.info(
+            "If this is a real or urgent situation, contact local authorities or emergency "
+            "services immediately."
+        )
 
 st.caption(
     "General preparation guidance only; this page has no live weather, trail, or "

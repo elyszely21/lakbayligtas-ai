@@ -21,9 +21,19 @@ def render_main_app():
 def test_shared_styles_render_css():
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
     assert not at.exception
-    assert any("--ll-surface" in item.value for item in at.markdown)
+    assert any("--primary: #1B6B4F" in item.value for item in at.markdown)
+    assert any('alt="LakbayLigtas AI logo"' in item.value for item in at.markdown)
     assert "Experience level" in {item.label for item in at.selectbox}
-    assert any("local tourism office / site management" in item.value for item in at.info)
+    assert any(
+        "local tourism office / site management" in item.value
+        for item in at.markdown
+    )
+    assert any(
+        'class="safety-notice"' in item.value
+        and 'class="safety-notice-icon"' in item.value
+        and 'class="safety-notice-text"' in item.value
+        for item in at.markdown
+    )
 
 
 def test_home_dashboard_has_all_adventures_and_quick_links():

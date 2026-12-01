@@ -101,12 +101,15 @@ def handle(prompt):
     ss.messages.append({"role": "assistant", "content": reply, "blocked": False, "note": note})
 
 
-top_left, title_col, top_right = st.columns([0.7, 4, 1], vertical_alignment="center")
-with top_left.container(key="chat-avatar"):
-    st.markdown("AI")
-title_col.markdown("### LakbayLigtas AI")
-title_col.caption("Your outdoor preparation assistant")
-top_right.button("Clear chat", on_click=clear_chat, use_container_width=True)
+with st.container(key="chat_header"):
+    top_left, title_col, top_right = st.columns(
+        [0.7, 4, 1], vertical_alignment="center"
+    )
+    with top_left.container(key="chat-avatar"):
+        st.markdown("AI")
+    title_col.markdown("### LakbayLigtas AI")
+    title_col.caption("Your outdoor preparation assistant")
+    top_right.button("Clear chat", on_click=clear_chat, use_container_width=True)
 
 for message in ss.messages:
     show_message(message)
@@ -114,17 +117,25 @@ for message in ss.messages:
 if not ss.messages:
     with st.chat_message("assistant"):
         st.markdown(WELCOME)
-    st.caption("Suggested conversation starters")
-    cols = st.columns(len(STARTERS))
-    for col, text in zip(cols, STARTERS):
-        col.button(text, key=f"starter_{text}", on_click=queue_prompt, args=(text,), use_container_width=True)
+    with st.container(key="chat_starters"):
+        st.caption("Suggested conversation starters")
+        cols = st.columns(len(STARTERS))
+        for col, text in zip(cols, STARTERS):
+            col.button(
+                text,
+                key=f"starter_{text}",
+                on_click=queue_prompt,
+                args=(text,),
+                use_container_width=True,
+            )
 
 typed = st.chat_input("Type your message here...", max_chars=security.MAX_INPUT_CHARS)
 prompt = typed or ss.pop("pending_prompt", None)
 if prompt:
     handle(prompt)
 
-st.caption(
-    f"Messages used: {ss.user_msg_count}/{MAX_MESSAGES} · "
-    f"Estimated credits used this session: {ss.total_ak:.1f} AK"
-)
+with st.container(key="chat_usage"):
+    st.caption(
+        f"Messages used: {ss.user_msg_count}/{MAX_MESSAGES} · "
+        f"Estimated credits used this session: {ss.total_ak:.1f} AK"
+    )

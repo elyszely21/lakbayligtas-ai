@@ -51,36 +51,39 @@ all_items = [
 ]
 completed, total = packed_counts(ss, activity)
 progress = completed / total if total else 0
-st.progress(progress, text=f"{completed} of {total} packed")
-st.button("Reset checklist", on_click=reset_checklist)
+with st.container(key="gear_progress"):
+    progress_col, reset_col = st.columns([4, 1], vertical_alignment="center")
+    progress_col.progress(progress, text=f"{completed} of {total} packed")
+    reset_col.button("Reset checklist", on_click=reset_checklist, use_container_width=True)
 
-for priority in ("essential", "optional"):
-    items = [
-        (group, item)
-        for group, item in all_items
-        if item["priority"] == priority
-    ]
-    st.subheader(f"{priority.title()} items")
-    if not items:
-        st.caption(f"No {priority.lower()} items for this activity.")
-        continue
+priority_columns = st.columns(2, gap="large")
+for priority, priority_col in zip(("essential", "optional"), priority_columns):
+    with priority_col.container(key=f"gear_{priority}_card"):
+        st.markdown(f"### {priority.title()} items")
+        items = [
+            (group, item)
+            for group, item in all_items
+            if item["priority"] == priority
+        ]
+        if not items:
+            st.caption(f"No {priority.lower()} items for this activity.")
+            continue
 
-    current_group = None
-    for group, item in items:
-        if group != current_group:
-            st.markdown(f"**{group}**")
-            current_group = group
-        stable_id = item_id(group, item["name"])
-        st.checkbox(
-            item["name"],
-            value=is_packed(ss, activity, stable_id),
-            key=f"chk_{activity}_{stable_id}",
-            on_change=save_packed_state,
-            args=(activity, stable_id),
-        )
-
-    if priority == "essential":
-        st.divider()
+        current_group = None
+        for group, item in items:
+            if group != current_group:
+                slug = group.lower().replace(" ", "_").replace("/", "_")
+                with st.container(key=f"gear_group_{priority}_{slug}"):
+                    st.markdown(f"**{group}**")
+                current_group = group
+            stable_id = item_id(group, item["name"])
+            st.checkbox(
+                item["name"],
+                value=is_packed(ss, activity, stable_id),
+                key=f"chk_{activity}_{stable_id}",
+                on_change=save_packed_state,
+                args=(activity, stable_id),
+            )
 
 st.download_button(
     "Download checklist (Markdown)",

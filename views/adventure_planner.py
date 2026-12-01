@@ -132,7 +132,7 @@ st.title("Adventure Planner")
 form_col, result_col = st.columns([1, 1], gap="large")
 
 with form_col.container(border=True, key="planner-form"):
-    st.subheader("Trip details")
+    st.markdown("### Trip details")
     st.text_input("Destination", key="planner_destination")
     adventure_types = ("Hiking", "Camping", "Trekking", "Sightseeing")
     selected_type = ss.adventure if ss.adventure in adventure_types else "Hiking"
@@ -178,75 +178,90 @@ with form_col.container(border=True, key="planner-form"):
     st.text_area("Additional preferences", key="planner_preferences")
     if ss.get("planner_error"):
         st.error(ss.planner_error)
-    generate_col, reset_col = st.columns([2, 1])
-    with generate_col:
-        st.button(
-            "GENERATE MY PLAN",
-            type="primary",
-            use_container_width=True,
-            on_click=generate_plan,
-        )
-    with reset_col:
-        st.button("Reset", on_click=reset_planner, use_container_width=True)
+    with st.container(key="planner_actions"):
+        generate_col, reset_col = st.columns([2, 1])
+        with generate_col:
+            st.button(
+                "GENERATE MY PLAN",
+                type="primary",
+                use_container_width=True,
+                on_click=generate_plan,
+            )
+        with reset_col:
+            st.button("Reset", on_click=reset_planner, use_container_width=True)
 
 with result_col.container(border=True, key="planner-result"):
-    st.subheader("Your plan (result area)")
+    st.markdown("### Your plan (result area)")
     result = ss.get("planner_result")
-    st.markdown("**Itinerary**")
-    if result and result.get("itinerary"):
-        st.markdown(result["itinerary"])
-    else:
-        st.caption("Your itinerary will appear here after you generate a plan.")
+    with st.container(key="planner-result-itinerary"):
+        st.markdown("#### :material/route: Itinerary")
+        if result and result.get("itinerary"):
+            st.markdown(result["itinerary"])
+        else:
+            with st.container(key="planner-empty-itinerary"):
+                st.markdown(":material/map:")
+                st.caption("Your itinerary will appear here after you generate a plan.")
 
-    st.markdown("**Budget estimate**")
-    if result and result.get("budget"):
-        budget_rows = [
-            {
-                "Category": details["label"],
-                "Low": f"PHP {details['low']:,} ESTIMATE",
-                "High": f"PHP {details['high']:,} ESTIMATE",
-            }
-            for details in result["budget"].values()
-        ]
-        st.table(budget_rows)
-        st.caption(
-            "These are ESTIMATES. Verify prices locally with the tourism office / "
-            "site management."
-        )
-    else:
-        st.caption("Your budget estimate will appear here after you generate a plan.")
-
-    st.markdown("**Checklist**")
-    activity = ss.get("adventure")
-    if activity not in GEAR_CATALOG:
-        activity = "Hiking"
-    checklist_groups = GEAR_CATALOG[activity]
-    packed_count, total_count = packed_counts(ss, activity)
-    st.caption(f"{packed_count} of {total_count} packed")
-    for priority in ("essential", "optional"):
-        st.markdown(f"_{priority.title()}_")
-        for group, items in checklist_groups.items():
-            matching_items = [
-                item for item in items if item["priority"] == priority
+    with st.container(key="planner-result-budget"):
+        st.markdown("#### :material/payments: Budget estimate")
+        if result and result.get("budget"):
+            budget_rows = [
+                {
+                    "Category": details["label"],
+                    "Low": f"PHP {details['low']:,} ESTIMATE",
+                    "High": f"PHP {details['high']:,} ESTIMATE",
+                }
+                for details in result["budget"].values()
             ]
-            if matching_items:
-                st.markdown(f"**{group}**")
-                for item in matching_items:
-                    stable_id = item_id(group, item["name"])
-                    st.checkbox(
-                        item["name"],
-                        value=is_packed(ss, activity, stable_id),
-                        key=f"plan_chk_{activity}_{stable_id}",
-                        on_change=save_planner_checklist_item,
-                        args=(activity, stable_id),
-                    )
+            st.table(budget_rows)
+            st.caption(
+                "These are ESTIMATES. Verify prices locally with the tourism office / "
+                "site management."
+            )
+        else:
+            with st.container(key="planner-empty-budget"):
+                st.markdown(":material/account_balance_wallet:")
+                st.caption(
+                    "Your budget estimate will appear here after you generate a plan."
+                )
 
-    st.markdown("**Before You Go**")
-    if result and result.get("before_you_go"):
-        st.markdown(result["before_you_go"])
-    else:
-        st.caption("Your verification reminders will appear here after you generate a plan.")
-    st.caption(
-        "Verify permits and advisories with the local tourism office / site management; "
-        "check PAGASA for weather."
-    )
+    with st.container(key="planner-result-checklist"):
+        st.markdown("#### :material/checklist: Checklist")
+        activity = ss.get("adventure")
+        if activity not in GEAR_CATALOG:
+            activity = "Hiking"
+        checklist_groups = GEAR_CATALOG[activity]
+        packed_count, total_count = packed_counts(ss, activity)
+        st.caption(f"{packed_count} of {total_count} packed")
+        for priority in ("essential", "optional"):
+            st.markdown(f"**{priority.title()}**")
+            for group, items in checklist_groups.items():
+                matching_items = [
+                    item for item in items if item["priority"] == priority
+                ]
+                if matching_items:
+                    st.markdown(f"**{group}**")
+                    for item in matching_items:
+                        stable_id = item_id(group, item["name"])
+                        st.checkbox(
+                            item["name"],
+                            value=is_packed(ss, activity, stable_id),
+                            key=f"plan_chk_{activity}_{stable_id}",
+                            on_change=save_planner_checklist_item,
+                            args=(activity, stable_id),
+                        )
+
+    with st.container(key="planner-result-before"):
+        st.markdown("#### :material/verified: Before You Go")
+        if result and result.get("before_you_go"):
+            st.markdown(result["before_you_go"])
+        else:
+            with st.container(key="planner-empty-before"):
+                st.markdown(":material/assignment_turned_in:")
+                st.caption(
+                    "Your verification reminders will appear here after you generate a plan."
+                )
+        st.caption(
+            "Verify permits and advisories with the local tourism office / site management; "
+            "check PAGASA for weather."
+        )

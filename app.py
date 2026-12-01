@@ -5,6 +5,8 @@ Sets up the page, sidebar (navigation, experience level, safety note),
 the safety banner, and then runs the page the user selected.
 """
 
+from pathlib import Path
+
 import streamlit as st
 
 from core import prompts, styles, ui
@@ -15,17 +17,21 @@ def sync_planner_experience():
     st.session_state["planner_experience"] = st.session_state["experience"]
 
 
-st.set_page_config(page_title="LakbayLigtas AI", page_icon="🥾", layout="wide")
+st.set_page_config(
+    page_title="LakbayLigtas AI",
+    page_icon=str(Path(__file__).resolve().parent / "assets" / "logo_icon.png"),
+    layout="wide",
+)
 init_state()
-styles.apply_styles()
+styles.inject_styles()
 
 pages = [
-    st.Page("views/home.py", title="Home", icon="🏠", default=True),
-    st.Page("views/adventure_planner.py", title="Adventure Planner", icon="🧭"),
-    st.Page("views/gear_checklist.py", title="Gear Checklist", icon="🎒"),
-    st.Page("views/readiness_assessment.py", title="Readiness Assessment", icon="✅"),
-    st.Page("views/safety_guide.py", title="Safety Guide", icon="🛟"),
-    st.Page("views/chat.py", title="Chat Assistant", icon="💬"),
+    st.Page("views/home.py", title="Home", icon=":material/home:", default=True),
+    st.Page("views/adventure_planner.py", title="Adventure Planner", icon=":material/explore:"),
+    st.Page("views/gear_checklist.py", title="Gear Checklist", icon=":material/backpack:"),
+    st.Page("views/readiness_assessment.py", title="Readiness Assessment", icon=":material/fact_check:"),
+    st.Page("views/safety_guide.py", title="Safety Guide", icon=":material/health_and_safety:"),
+    st.Page("views/chat.py", title="Chat Assistant", icon=":material/chat:"),
 ]
 page = st.navigation(pages)
 
