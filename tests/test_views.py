@@ -36,6 +36,33 @@ def test_shared_styles_render_css():
     )
 
 
+def test_sidebar_shows_session_message_count():
+    at = render_main_app()
+
+    assert not at.exception
+    assert any("Messages used: 0/15" in item.value for item in at.caption)
+
+
+def test_chat_download_button_only_appears_when_messages_exist(monkeypatch):
+    at = render_view("chat.py")
+    assert not at.exception
+    assert not at.download_button
+
+    monkeypatch.setattr(
+        llm_client,
+        "ask",
+        lambda messages, max_tokens=None: llm_client.LLMResult(
+            ok=True,
+            text="Bring water and check local guidance.",
+        ),
+    )
+    at.chat_input[0].set_value("Plan my hike.").run()
+
+    assert not at.exception
+    assert [button.label for button in at.download_button] == ["Download chat"]
+    assert len(at.session_state["messages"]) == 2
+
+
 def test_home_dashboard_has_all_adventures_and_quick_links():
     at = render_view("home.py")
     assert not at.exception

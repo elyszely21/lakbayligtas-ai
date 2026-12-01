@@ -9,7 +9,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import prompts, styles, ui
+from core import config, prompts, styles, ui
 from core.state import init_state
 
 
@@ -41,6 +41,11 @@ with st.sidebar:
         prompts.EXPERIENCE_LEVELS,
         key="experience",
         on_change=sync_planner_experience,
+    )
+    st.markdown("**Session**")
+    st.caption(
+        f"Messages used: {st.session_state['user_msg_count']}/"
+        f"{config.get_int('MAX_USER_MESSAGES', 15)}"
     )
     ui.sidebar_safety_note()
 

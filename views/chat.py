@@ -5,10 +5,13 @@ input filter -> random token + XML wrap -> system prompt + sandwich reminder
 -> LLM -> output check.
 """
 
+from datetime import date
+
 import streamlit as st
 
 from core import config, pipeline, security
 from core.state import init_state
+from features.export import build_chat_export
 
 init_state()
 ss = st.session_state
@@ -133,6 +136,14 @@ typed = st.chat_input("Type your message here...", max_chars=security.MAX_INPUT_
 prompt = typed or ss.pop("pending_prompt", None)
 if prompt:
     handle(prompt)
+
+if ss.messages:
+    st.download_button(
+        "Download chat",
+        data=build_chat_export(ss.messages, date.today()),
+        file_name="lakbayligtas_chat.md",
+        mime="text/markdown",
+    )
 
 with st.container(key="chat_usage"):
     st.caption(
