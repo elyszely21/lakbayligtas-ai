@@ -50,11 +50,17 @@ def test_chat_download_button_only_appears_when_messages_exist(monkeypatch):
 
     monkeypatch.setattr(
         llm_client,
-        "ask",
-        lambda messages, max_tokens=None: llm_client.LLMResult(
-            ok=True,
-            text="Bring water and check local guidance.",
-        ),
+        "ask_with_tools",
+        lambda messages, tools, max_tokens=None: {
+            "ok": True,
+            "message": {
+                "role": "assistant",
+                "content": "Bring water and check local guidance.",
+            },
+            "error": "",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+        },
     )
     at.chat_input[0].set_value("Plan my hike.").run()
 

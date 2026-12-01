@@ -59,6 +59,68 @@ def test_success_and_request_shape(monkeypatch):
     assert result.estimated_ak == 15.0  # 1000/100 + 100/20
 
 
+def test_ask_with_tools_sends_native_tools_and_preserves_tool_call(monkeypatch):
+    set_key(monkeypatch)
+    captured = {}
+    tool_call = {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+            "name": "estimate_budget",
+            "arguments": '{"activity":"Hiking","days":2,"people":1}',
+        },
+    }
+
+    def fake_post(url, headers, json, timeout):
+        captured.update(url=url, json=json)
+        return FakeResponse(
+            200,
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [tool_call],
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ],
+                "usage": {"prompt_tokens": 25, "completion_tokens": 10},
+            },
+        )
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    tools = [{"type": "function", "function": {"name": "estimate_budget"}}]
+    result = llm_client.ask_with_tools(
+        [{"role": "user", "content": "estimate it"}],
+        tools,
+        max_tokens=5000,
+    )
+
+    assert result["ok"]
+    assert result["message"]["tool_calls"][0] == tool_call
+    assert result["prompt_tokens"] == 25
+    assert result["completion_tokens"] == 10
+    assert captured["json"]["tools"] == tools
+    assert captured["json"]["tool_choice"] == "auto"
+    assert captured["json"]["max_completion_tokens"] == 800
+
+
+def test_ask_with_tools_hides_key_in_friendly_errors(monkeypatch):
+    set_key(monkeypatch)
+
+    def raise_conn(*a, **k):
+        raise requests.exceptions.ConnectionError(FAKE_KEY)
+
+    monkeypatch.setattr(requests, "post", raise_conn)
+    result = llm_client.ask_with_tools([], [])
+
+    assert not result["ok"]
+    assert "Could not reach" in result["error"]
+    assert FAKE_KEY not in result["error"]
+
+
 def test_max_tokens_capped_at_800(monkeypatch):
     set_key(monkeypatch)
     captured = {}

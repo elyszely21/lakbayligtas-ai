@@ -28,6 +28,7 @@ WELCOME = (
 STARTERS = [
     "Plan my first hike",
     "What should I pack?",
+    "Estimate my budget",
     "Am I ready for a trek?",
     "Budget-friendly trip",
 ]
@@ -47,6 +48,16 @@ def show_message(msg):
         st.markdown(msg["content"])
         if msg.get("note"):
             st.caption(msg["note"])
+        if msg.get("tools_used"):
+            with st.expander("Tools used"):
+                for tool in msg["tools_used"]:
+                    st.markdown(f"**{tool['name']}**")
+                    st.json(
+                        {
+                            "arguments": tool["arguments"],
+                            "result": tool["result"],
+                        }
+                    )
 
 
 def handle(prompt):
@@ -86,7 +97,11 @@ def handle(prompt):
     history.append({"role": "user", "content": check.cleaned})
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
-            result = pipeline.ask_history(history, ss.token, ss.experience)
+            result = pipeline.ask_history_with_tools(
+                history,
+                ss.token,
+                ss.experience,
+            )
         if result.called:
             ss.user_msg_count += 1
             ss.total_ak += result.estimated_ak
@@ -99,9 +114,27 @@ def handle(prompt):
         st.markdown(reply)
         if note:
             st.caption(note)
+        if result.tools_used:
+            with st.expander("Tools used"):
+                for tool in result.tools_used:
+                    st.markdown(f"**{tool['name']}**")
+                    st.json(
+                        {
+                            "arguments": tool["arguments"],
+                            "result": tool["result"],
+                        }
+                    )
 
     ss.messages.append({"role": "user", "content": check.cleaned, "blocked": False, "note": ""})
-    ss.messages.append({"role": "assistant", "content": reply, "blocked": False, "note": note})
+    ss.messages.append(
+        {
+            "role": "assistant",
+            "content": reply,
+            "blocked": False,
+            "note": note,
+            "tools_used": result.tools_used,
+        }
+    )
 
 
 with st.container(key="chat_header"):

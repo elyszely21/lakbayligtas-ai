@@ -17,7 +17,7 @@ Live app: `<add URL after deployment>`
 | Budget Estimator | Working | Calculates low/high PHP estimates locally from `data/cost_estimates.json`; the AI does not do the arithmetic. |
 | Responsible Travel Tips | Partial | Leave No Trace guidance is included in activity checklists and assistant responses; there is no dedicated tips page. |
 | Alternative Adventure Suggestions | Partial | The assistant can suggest alternatives in conversation; there is no dedicated alternatives page. |
-| Chat Assistant | Working | Conversational outdoor-preparation help through the class Aiki Labs API, with Markdown chat export. |
+| Chat Assistant | Working | Conversational outdoor-preparation help through the class Aiki Labs API, locally calculated budget and gear tools, and Markdown chat export. |
 
 AI features require a configured class Aiki Labs API key. Requests pass through
 `core/pipeline.py`; the app applies input filtering, token wrapping, output checking,
@@ -28,6 +28,7 @@ and a 15-request session cap. Tests mock the AI client and make no real API call
 | Course requirement | Implementation |
 | --- | --- |
 | LLM chatbot | `core/llm_client.py` is the single-provider client for the class Aiki Labs API. Pages call it through `core/pipeline.py`. |
+| Tool/function calling | `core/llm_client.py:ask_with_tools()` provides native function calling; `features/tools.py` defines validated budget and gear tools that use local Python calculations/catalog data. `core/pipeline.py:ask_history_with_tools()` allows at most two tool rounds (three model calls) per user message and adds usage from every call. |
 | Engineered system prompt | `core/prompts.py`: `SYSTEM_PROMPT` and `build_messages()`. Techniques include role/persona prompting; instruction and constraint prompting; scope restriction to outdoor trip preparation; output format specification with headings, steps, bullets, and tables; and conditional behavior that asks up to three short follow-up questions when key trip details are missing. |
 | Input filtering | `core/security.py`: `check_input()` rejects empty, overlong, and recognized injection or secret-seeking messages before they reach the LLM. |
 | Random-token wrapping | `core/security.py`: `new_session_token()` creates a per-session token and `wrap_user_input()` encloses user text in tokenized XML-style tags. |
