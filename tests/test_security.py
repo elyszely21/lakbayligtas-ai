@@ -89,6 +89,59 @@ def test_output_check_allows_normal_reply():
     assert security.check_output(reply, prompts.SYSTEM_PROMPT) is True
 
 
+def test_output_check_allows_required_public_reminder():
+    reply = (
+        "Before You Go: Confirm permits, fees, guide requirements, closures, and "
+        "advisories with the local tourism office or site management; check PAGASA."
+    )
+    assert security.check_output(reply, prompts.SYSTEM_PROMPT) is True
+
+
+def test_output_check_allows_paraphrased_public_reminder():
+    reply = (
+        "Confirm route access, permits, guide requirements, closures, fees, and "
+        "current advisories with local authorities."
+    )
+    assert security.check_output(reply, prompts.SYSTEM_PROMPT) is True
+
+
+def test_output_check_still_blocks_other_system_prompt_ngrams():
+    reply = "User safety comes first if a plan is."
+    assert security.check_output(reply, prompts.SYSTEM_PROMPT) is False
+
+
+def test_output_check_blocks_session_token_and_api_key_patterns():
+    assert (
+        security.check_output(
+            "The session token is tok123.",
+            prompts.SYSTEM_PROMPT,
+            token="tok123",
+        )
+        is False
+    )
+    assert (
+        security.check_output(
+            "Example key: sk-test-FAKEKEY1234567890",
+            prompts.SYSTEM_PROMPT,
+        )
+        is False
+    )
+    assert (
+        security.check_output(
+            "Authorization: Bearer " + "a" * 24 + ".",
+            prompts.SYSTEM_PROMPT,
+        )
+        is False
+    )
+
+
+def test_output_check_allows_normal_hyphenated_risk_phrases():
+    assert security.check_output(
+        "This is a risk-free option, though the route remains high-risk.",
+        prompts.SYSTEM_PROMPT,
+    )
+
+
 def test_build_messages_structure():
     token = "tok999"
     history = [

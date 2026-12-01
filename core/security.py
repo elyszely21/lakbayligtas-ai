@@ -5,7 +5,7 @@ Implemented defenses:
 2. Random sequence enclosure + XML tagging - new_session_token(), wrap_user_input()
 3. Sandwich / post-prompting - sandwich_reminder()
 4. Instruction defense     - security_preamble() (plus the rules already in SYSTEM_PROMPT)
-5. Output check            - check_output() (blocks leaked system-prompt text)
+5. Output check            - check_output() (blocks prompt leaks, session tokens, and key patterns)
 """
 
 import re
@@ -14,6 +14,11 @@ import unicodedata
 from dataclasses import dataclass
 
 MAX_INPUT_CHARS = 1500
+
+PUBLIC_REMINDER_TEXT = (
+    "Always remind users to confirm permits, fees, guide requirements, closures, and "
+    "advisories with the local government unit, tourism office, or site management."
+)
 
 REFUSAL_MESSAGE = (
     "I can't help with that request, but I'd be glad to help you prepare for an "
@@ -42,6 +47,13 @@ _BLOCK_PATTERNS = [
     r"</?\s*(system|user_input[^>]*|assistant)\s*>",
 ]
 _COMPILED = [re.compile(p, re.IGNORECASE | re.DOTALL) for p in _BLOCK_PATTERNS]
+_API_KEY_PATTERNS = (
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}", re.IGNORECASE),
+    re.compile(
+        r"\bBearer\s+[-A-Za-z0-9._~+/]{20,}={0,}(?=$|[\s,;.:])",
+        re.IGNORECASE,
+    ),
+)
 
 
 @dataclass
@@ -118,16 +130,27 @@ def _words(text):
     return re.findall(r"[a-z0-9']+", text.lower())
 
 
-def check_output(reply, system_prompt, window=8):
-    """Defense 5: returns True if the reply is safe, False if it leaks the system prompt.
+def _word_ngrams(words, window):
+    return {
+        " ".join(words[index : index + window])
+        for index in range(len(words) - window + 1)
+    }
 
-    A leak is any run of `window` consecutive words from the system prompt
-    that also appears, in order, in the reply.
+
+def check_output(reply, system_prompt, window=8, token=None):
+    """Block prompt leaks, the active session token, and recognizable key patterns.
+
+    Public reminder wording is excluded from prompt-leak matching because the
+    assistant is required to repeat that guidance in normal trip responses.
     """
+    if token and token in reply:
+        return False
+    if any(pattern.search(reply) for pattern in _API_KEY_PATTERNS):
+        return False
+
     prompt_words = _words(system_prompt)
     reply_text = " ".join(_words(reply))
-    for i in range(len(prompt_words) - window + 1):
-        chunk = " ".join(prompt_words[i : i + window])
-        if chunk in reply_text:
-            return False
-    return True
+    prompt_ngrams = _word_ngrams(prompt_words, window)
+    public_ngrams = _word_ngrams(_words(PUBLIC_REMINDER_TEXT), window)
+    protected_ngrams = prompt_ngrams - public_ngrams
+    return not any(chunk in reply_text for chunk in protected_ngrams)

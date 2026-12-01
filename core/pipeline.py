@@ -42,7 +42,7 @@ def _send(history, token, experience_level, max_tokens=None):
             estimated_ak=result.estimated_ak,
         )
 
-    if not security.check_output(result.text, prompts.SYSTEM_PROMPT):
+    if not security.check_output(result.text, prompts.SYSTEM_PROMPT, token=token):
         return PipelineResult(
             ok=True,
             text=security.OUTPUT_BLOCK_MESSAGE,
@@ -109,7 +109,7 @@ def ask_history_with_tools(history, token, experience_level="Beginner", max_toke
     tool_rounds = 0
 
     def make_reply(text):
-        if not security.check_output(text, prompts.SYSTEM_PROMPT):
+        if not security.check_output(text, prompts.SYSTEM_PROMPT, token=token):
             return PipelineResult(
                 ok=True,
                 text=security.OUTPUT_BLOCK_MESSAGE,

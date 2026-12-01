@@ -176,7 +176,39 @@ def test_tool_results_are_shown_under_the_assistant_reply(monkeypatch):
 
     assert not at.exception
     assert at.session_state["messages"][-1]["tools_used"][0]["name"] == "get_gear_checklist"
-    assert any(item.label == "Tools used" for item in at.expander)
+    assert any(
+        item.label == "How this answer was made" for item in at.expander
+    )
+    assert any(
+        toggle.label == "Show technical details" and toggle.value is False
+        for toggle in at.toggle
+    )
+
+
+def test_no_tool_reply_is_stored_and_rendered_once(monkeypatch):
+    reply = "What activity are you planning, how many days, and how many people are going?"
+    monkeypatch.setattr(
+        llm_client,
+        "ask_with_tools",
+        lambda *args, **kwargs: {
+            "ok": True,
+            "message": {"role": "assistant", "content": reply},
+            "error": "",
+            "prompt_tokens": 20,
+            "completion_tokens": 10,
+        },
+    )
+
+    at = make_app()
+    at.chat_input[0].set_value("Estimate my budget").run()
+
+    assistant_messages = [
+        message for message in at.session_state["messages"]
+        if message["role"] == "assistant"
+    ]
+    assert len(assistant_messages) == 1
+    assert assistant_messages[0]["content"] == reply
+    assert sum(item.value == reply for item in at.markdown) == 1
 
 
 def test_clear_chat_resets_history_but_keeps_message_count(monkeypatch):

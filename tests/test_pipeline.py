@@ -167,6 +167,52 @@ def test_tool_budget_result_is_python_calculated_and_final_reply_is_checked(monk
     )
 
 
+def test_camping_budget_reply_with_public_reminder_is_not_replaced(monkeypatch):
+    final_text = (
+        "## Budget estimate (ESTIMATE)\n\n"
+        "| Category | Low | High |\n"
+        "|---|---:|---:|\n"
+        "| Transport | PHP 600 ESTIMATE | PHP 4,500 ESTIMATE |\n"
+        "| Food and water | PHP 1,800 ESTIMATE | PHP 4,800 ESTIMATE |\n"
+        "| Fees / guide | PHP 300 ESTIMATE | PHP 4,500 ESTIMATE |\n"
+        "| Gear rental | PHP 0 ESTIMATE | PHP 4,200 ESTIMATE |\n"
+        "| Total | PHP 2,700 ESTIMATE | PHP 18,000 ESTIMATE |\n\n"
+        "## Before You Go\n"
+        "Confirm permits, fees, guide requirements, closures, and advisories with "
+        "the local tourism office or site management; check PAGASA for weather."
+    )
+    responses = iter(
+        [
+            _tool_reply(
+                _tool_call(
+                    "camp_budget",
+                    "estimate_budget",
+                    {"activity": "Camping", "days": 2, "people": 3},
+                )
+            ),
+            _text_reply(final_text),
+        ]
+    )
+    monkeypatch.setattr(
+        llm_client,
+        "ask_with_tools",
+        lambda *args, **kwargs: next(responses),
+    )
+
+    result = pipeline.ask_history_with_tools(
+        [{"role": "user", "content": "Budget for 3 people, 2 days camping"}],
+        "session-token-123",
+    )
+
+    assert result.ok
+    assert not result.output_blocked
+    assert result.text == final_text
+    assert result.tools_used[0]["result"]["total"] == {
+        "low": "PHP 2,700 ESTIMATE",
+        "high": "PHP 18,000 ESTIMATE",
+    }
+
+
 def test_invalid_arguments_and_unknown_tool_are_returned_as_tool_errors(monkeypatch):
     calls = []
     first_reply = _tool_reply(
@@ -281,3 +327,20 @@ def test_tool_path_replaces_a_final_reply_that_leaks_prompt_text(monkeypatch):
     assert result.ok and result.output_blocked
     assert result.text == pipeline.security.OUTPUT_BLOCK_MESSAGE
     assert leak not in result.text
+
+
+def test_tool_path_replaces_a_final_reply_containing_the_session_token(monkeypatch):
+    token = "session-token-123"
+    monkeypatch.setattr(
+        llm_client,
+        "ask_with_tools",
+        lambda *args, **kwargs: _text_reply(f"The token is {token}."),
+    )
+
+    result = pipeline.ask_history_with_tools(
+        [{"role": "user", "content": "Can you suggest a trail snack?"}],
+        token,
+    )
+
+    assert result.ok and result.output_blocked
+    assert result.text == pipeline.security.OUTPUT_BLOCK_MESSAGE

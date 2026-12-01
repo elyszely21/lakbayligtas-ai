@@ -12,6 +12,7 @@ import streamlit as st
 from core import config, pipeline, security
 from core.state import init_state
 from features.export import build_chat_export
+from features.tool_display import format_tool_summary
 
 init_state()
 ss = st.session_state
@@ -43,21 +44,50 @@ def clear_chat():
     ss.token = security.new_session_token()
 
 
-def show_message(msg):
+def _budget_table_markdown(rows):
+    lines = ["| Category | Low | High |", "|:--|--:|--:|"]
+    for row in rows:
+        category = str(row["category"]).replace("|", r"\|")
+        low = str(row["low"]).replace("|", r"\|")
+        high = str(row["high"]).replace("|", r"\|")
+        if row["total"]:
+            lines.append(f"| **{category}** | **{low}** | **{high}** |")
+        else:
+            lines.append(f"| {category} | {low} | {high} |")
+    return "\n".join(lines)
+
+
+def _show_tools_used(tools_used, key_prefix):
+    with st.expander("How this answer was made", expanded=False):
+        for index, tool in enumerate(tools_used):
+            summary = format_tool_summary(tool)
+            st.markdown(summary["summary"])
+            if summary["kind"] == "budget":
+                st.markdown(_budget_table_markdown(summary["rows"]))
+                st.caption(summary["caption"])
+            elif summary.get("detail"):
+                st.write(summary["detail"])
+
+            if st.toggle(
+                "Show technical details",
+                value=False,
+                key=f"tool_details_{key_prefix}_{index}",
+            ):
+                st.json(
+                    {
+                        "arguments": tool.get("arguments"),
+                        "result": tool.get("result"),
+                    }
+                )
+
+
+def show_message(msg, message_index=None):
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg.get("note"):
             st.caption(msg["note"])
         if msg.get("tools_used"):
-            with st.expander("Tools used"):
-                for tool in msg["tools_used"]:
-                    st.markdown(f"**{tool['name']}**")
-                    st.json(
-                        {
-                            "arguments": tool["arguments"],
-                            "result": tool["result"],
-                        }
-                    )
+            _show_tools_used(msg["tools_used"], f"history_{message_index}")
 
 
 def handle(prompt):
@@ -115,15 +145,7 @@ def handle(prompt):
         if note:
             st.caption(note)
         if result.tools_used:
-            with st.expander("Tools used"):
-                for tool in result.tools_used:
-                    st.markdown(f"**{tool['name']}**")
-                    st.json(
-                        {
-                            "arguments": tool["arguments"],
-                            "result": tool["result"],
-                        }
-                    )
+            _show_tools_used(result.tools_used, f"current_{ss.user_msg_count}")
 
     ss.messages.append({"role": "user", "content": check.cleaned, "blocked": False, "note": ""})
     ss.messages.append(
@@ -147,8 +169,8 @@ with st.container(key="chat_header"):
     title_col.caption("Your outdoor preparation assistant")
     top_right.button("Clear chat", on_click=clear_chat, use_container_width=True)
 
-for message in ss.messages:
-    show_message(message)
+for index, message in enumerate(ss.messages):
+    show_message(message, index)
 
 if not ss.messages:
     with st.chat_message("assistant"):
