@@ -19,8 +19,8 @@ _SECRETS_FILE = _ROOT / ".streamlit" / "secrets.toml"
 DEFAULTS = {
     "LLM_BASE_URL": "https://aiki-labs.up.railway.app/api/v1",
     "LLM_MODEL": "gpt-6-luna",
-    "LLM_MAX_OUTPUT_TOKENS": "600",   # course key allows at most 800
-    "LLM_REASONING_EFFORT": "low",    # keeps hidden reasoning (and cost) small
+    "LLM_MAX_OUTPUT_TOKENS": "800",   # course key allows at most 800
+    "LLM_REASONING_EFFORT": "none",    # "none" = no hidden thinking ("low" used the whole token allowance)
     "LLM_TIMEOUT_SECONDS": "60",
     "MAX_USER_MESSAGES": "15",        # per browser session, protects shared credits
     "MAX_HISTORY_MESSAGES": "8",      # older messages are not re-sent

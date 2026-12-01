@@ -4,10 +4,15 @@ import math
 import re
 
 
+def normalize_destination(destination):
+    """Trim the destination field, returning an empty string for invalid types."""
+    return destination.strip() if isinstance(destination, str) else ""
+
+
 def validate_form(destination, days, budget, people=1):
     """Return a list of form errors without making any LLM calls."""
     errors = []
-    if not isinstance(destination, str) or not destination.strip():
+    if not normalize_destination(destination):
         errors.append("Enter a destination.")
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 7:
         errors.append("Number of days must be from 1 to 7.")

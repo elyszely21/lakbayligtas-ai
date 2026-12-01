@@ -55,7 +55,7 @@ def test_success_and_request_shape(monkeypatch):
     assert captured["url"].endswith("/chat/completions")
     assert captured["headers"]["Authorization"] == f"Bearer {FAKE_KEY}"
     assert captured["json"]["model"] == "gpt-6-luna"
-    assert captured["json"]["max_completion_tokens"] == 600
+    assert captured["json"]["max_completion_tokens"] == 800
     assert result.estimated_ak == 15.0  # 1000/100 + 100/20
 
 

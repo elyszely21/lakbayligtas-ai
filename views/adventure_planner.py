@@ -5,10 +5,19 @@ import streamlit as st
 from core import config, pipeline, prompts
 from core.state import init_state
 from features.budget import estimate_budget
-from features.planner import split_plan_sections, validate_form
+from features.checklist import (
+    GEAR_CATALOG,
+    initialize_packed,
+    is_packed,
+    item_id,
+    packed_counts,
+    set_packed,
+)
+from features.planner import normalize_destination, split_plan_sections, validate_form
 
 init_state()
 ss = st.session_state
+initialize_packed(ss)
 
 
 def reset_planner():
@@ -30,8 +39,13 @@ def sync_adventure_type():
     ss.adventure = ss.planner_adventure_type
 
 
+def save_planner_checklist_item(activity, stable_id):
+    widget_key = f"plan_chk_{activity}_{stable_id}"
+    set_packed(ss, activity, stable_id, ss.get(widget_key, False))
+
+
 def generate_plan():
-    destination = ss.get("planner_destination", "")
+    destination = normalize_destination(ss.get("planner_destination", ""))
     days = ss.get("planner_days", 2)
     budget = ss.get("planner_budget", 0)
     people = ss.get("planner_people", 1)
@@ -203,10 +217,29 @@ with result_col.container(border=True, key="planner-result"):
         st.caption("Your budget estimate will appear here after you generate a plan.")
 
     st.markdown("**Checklist**")
-    if result:
-        st.info("Checklist guidance will be connected from features/checklist.py in Task 3.")
-    else:
-        st.caption("Your checklist will appear here after you generate a plan.")
+    activity = ss.get("adventure")
+    if activity not in GEAR_CATALOG:
+        activity = "Hiking"
+    checklist_groups = GEAR_CATALOG[activity]
+    packed_count, total_count = packed_counts(ss, activity)
+    st.caption(f"{packed_count} of {total_count} packed")
+    for priority in ("essential", "optional"):
+        st.markdown(f"_{priority.title()}_")
+        for group, items in checklist_groups.items():
+            matching_items = [
+                item for item in items if item["priority"] == priority
+            ]
+            if matching_items:
+                st.markdown(f"**{group}**")
+                for item in matching_items:
+                    stable_id = item_id(group, item["name"])
+                    st.checkbox(
+                        item["name"],
+                        value=is_packed(ss, activity, stable_id),
+                        key=f"plan_chk_{activity}_{stable_id}",
+                        on_change=save_planner_checklist_item,
+                        args=(activity, stable_id),
+                    )
 
     st.markdown("**Before You Go**")
     if result and result.get("before_you_go"):

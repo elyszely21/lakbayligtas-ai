@@ -114,12 +114,65 @@ GEAR_CATALOG = {
 }
 
 
+def item_id(group, item_name):
+    """Return a stable checklist state key for a catalog item."""
+    return f"{group}:{item_name}"
+
+
+def initialize_packed(session_state):
+    """Create missing packed-state entries without changing existing ticks."""
+    packed = session_state.setdefault("packed", {})
+    for activity, groups in GEAR_CATALOG.items():
+        activity_packed = packed.setdefault(activity, {})
+        for group, items in groups.items():
+            for item in items:
+                activity_packed.setdefault(item_id(group, item["name"]), False)
+    return packed
+
+
+def is_packed(session_state, activity, stable_id):
+    """Read an item's saved state from the session-state mapping."""
+    return bool(
+        session_state.get("packed", {}).get(activity, {}).get(stable_id, False)
+    )
+
+
+def set_packed(session_state, activity, stable_id, value):
+    """Write an item's saved state into the session-state mapping."""
+    packed = session_state.setdefault("packed", {})
+    packed.setdefault(activity, {})[stable_id] = bool(value)
+
+
+def packed_counts(session_state, activity):
+    """Return the number checked and total items in an activity's catalog."""
+    groups = GEAR_CATALOG[activity]
+    items = [
+        (group, item)
+        for group, group_items in groups.items()
+        for item in group_items
+    ]
+    count = sum(
+        is_packed(session_state, activity, item_id(group, item["name"]))
+        for group, item in items
+    )
+    return count, len(items)
+
+
 def export_markdown(activity, checked_items=()):
-    """Export a complete activity checklist, marking the checked item IDs."""
+    """Export a complete checklist from packed-state mapping or checked IDs."""
     if activity not in GEAR_CATALOG:
         raise ValueError(f"Unknown activity: {activity}")
 
-    checked = set(checked_items)
+    if isinstance(checked_items, dict):
+        def is_checked(group, item):
+            return bool(checked_items.get(item_id(group, item["name"]), False))
+    else:
+        checked = set(checked_items)
+
+        def is_checked(group, item):
+            stable_id = item_id(group, item["name"])
+            return item["id"] in checked or stable_id in checked
+
     lines = [f"# {activity} Gear Checklist", ""]
     for priority in ("essential", "optional"):
         lines.extend([f"## {priority.title()} items", ""])
@@ -129,7 +182,7 @@ def export_markdown(activity, checked_items=()):
                 continue
             lines.extend([f"### {group}", ""])
             for item in matching_items:
-                mark = "x" if item["id"] in checked else " "
+                mark = "x" if is_checked(group, item) else " "
                 lines.append(f"- [{mark}] {item['name']}")
             lines.append("")
 
