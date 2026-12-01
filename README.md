@@ -4,7 +4,7 @@ A Streamlit preparation assistant for hiking, camping, trekking, and sightseeing
 Cebu and the Philippines. It offers general preparation guidance; it does not have
 live weather or trail information.
 
-Live app: `<add URL after deployment>`
+Live app: https://lakbayligtas-ai.streamlit.app/
 
 ## Feature status
 
