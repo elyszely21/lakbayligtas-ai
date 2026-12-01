@@ -24,9 +24,6 @@ DEFAULTS = {
     "LLM_TIMEOUT_SECONDS": "60",
     "MAX_USER_MESSAGES": "15",        # per browser session, protects shared credits
     "MAX_HISTORY_MESSAGES": "8",      # older messages are not re-sent
-    # Free backup provider (OpenAI-compatible). Used only if Aiki Labs fails.
-    "LLM_BACKUP_BASE_URL": "https://api.groq.com/openai/v1",
-    "LLM_BACKUP_MODEL": "llama-3.3-70b-versatile",  # confirm in your Groq console
 }
 
 _PLACEHOLDER_HINTS = ("paste", "your-key", "changeme", "xxxx")
@@ -79,10 +76,5 @@ def _clean_key(name):
 
 
 def get_api_key():
-    """Aiki Labs key (primary provider)."""
+    """Return the Aiki Labs API key."""
     return _clean_key("LLM_API_KEY")
-
-
-def get_backup_api_key():
-    """Free backup provider key (optional)."""
-    return _clean_key("LLM_BACKUP_API_KEY")

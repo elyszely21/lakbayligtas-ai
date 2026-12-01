@@ -15,9 +15,9 @@ live weather or trail information.
 | Budget Estimator | Working | Calculates low/high PHP estimates locally from `data/cost_estimates.json`; the AI does not do the arithmetic. Values are estimates, not current local prices. |
 | Responsible Travel Tips | Partial | Leave No Trace items are included in the checklist, and the assistant has responsible-travel guidance. There is no dedicated tips page yet. |
 | Alternative Adventure Suggestions | Partial | The assistant can suggest alternatives in conversation; there is no dedicated alternatives page yet. |
-| Chat Assistant | Working | Conversational outdoor-preparation help, using the configured Aiki Labs API and shared input/output defenses. |
+| Chat Assistant | Working | Conversational outdoor-preparation help, using the class Aiki Labs API and shared input/output defenses. |
 
-“Working” AI features require an available Aiki Labs API key. AI requests go through
+“Working” AI features require an available class Aiki Labs API key. AI requests go through
 `core/pipeline.py` and `core/llm_client.py`; the app applies input filtering, token
 wrapping, output checking, and a 15-request session cap. Tests mock the AI client and
 do not make real API calls.

@@ -1,12 +1,7 @@
-"""LLM client for LakbayLigtas AI.
+"""LLM client for the class Aiki Labs API (OpenAI-compatible API).
 
-Primary provider: Aiki Labs (class platform, OpenAI-compatible).
-Optional backup:  a free OpenAI-compatible provider (Groq by default), used ONLY
-when the primary fails because of a key, credit, rate-limit, server, or network
-problem. Features call ask() and never talk to a provider directly.
-
-Errors become friendly messages and API keys are never shown to the user.
-There are no automatic retries on the same provider, because calls cost credits.
+Features use ask() and never call the API directly. Errors are friendly, API keys
+are never shown to the user, and requests are not retried.
 """
 
 from dataclasses import dataclass
@@ -23,29 +18,11 @@ class LLMResult:
     error: str = ""
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    provider: str = "primary"  # "primary" (Aiki Labs) or "backup"
-
-    @property
-    def used_backup(self):
-        return self.provider == "backup"
 
     @property
     def estimated_ak(self):
-        """Rough Aikredits used (1 AK is about 100 input or 20 output tokens).
-        The backup provider does not use Aikredits."""
-        if self.provider != "primary":
-            return 0.0
+        """Rough Aikredits used: 1 AK is about 100 input or 20 output tokens."""
         return round(self.prompt_tokens / 100 + self.completion_tokens / 20, 1)
-
-
-@dataclass
-class _Provider:
-    name: str
-    base_url: str
-    model: str
-    api_key: object  # str or None
-    token_param: str
-    send_reasoning: bool
 
 
 def trim_history(history, max_messages=None):
@@ -53,90 +30,59 @@ def trim_history(history, max_messages=None):
     if max_messages is None:
         max_messages = config.get_int("MAX_HISTORY_MESSAGES", 8)
     trimmed = history[-max_messages:]
-    # The first message sent should be from the user.
     while trimmed and trimmed[0]["role"] != "user":
         trimmed = trimmed[1:]
     return trimmed
 
 
-def _providers():
-    primary = _Provider(
-        name="primary",
-        base_url=str(config.get_setting("LLM_BASE_URL")).rstrip("/"),
-        model=config.get_setting("LLM_MODEL"),
-        api_key=config.get_api_key(),
-        token_param="max_completion_tokens",
-        send_reasoning=True,
-    )
-    backup = None
-    backup_key = config.get_backup_api_key()
-    if backup_key:
-        backup = _Provider(
-            name="backup",
-            base_url=str(config.get_setting("LLM_BACKUP_BASE_URL")).rstrip("/"),
-            model=config.get_setting("LLM_BACKUP_MODEL"),
-            api_key=backup_key,
-            token_param="max_tokens",
-            send_reasoning=False,
-        )
-    return primary, backup
-
-
 def ask(messages, max_tokens=None):
-    limit = max_tokens or config.get_int("LLM_MAX_OUTPUT_TOKENS", 600)
-    limit = min(limit, 800)  # the course key allows at most 800
-
-    primary, backup = _providers()
-    result, can_fall_back = _call(primary, messages, limit)
-    if result.ok or not can_fall_back or backup is None:
-        return result
-
-    backup_result, _ = _call(backup, messages, limit)
-    if backup_result.ok:
-        return backup_result
-    return result  # show the primary provider's error
-
-
-def _call(provider, messages, limit):
-    """Call one provider. Returns (LLMResult, can_fall_back_to_backup)."""
-    if not provider.api_key:
-        return (
-            LLMResult(
-                ok=False,
-                provider=provider.name,
-                error="The AI service is not configured yet. Add LLM_API_KEY to the app secrets.",
-            ),
-            True,
+    key = config.get_api_key()
+    if not key:
+        return LLMResult(
+            ok=False,
+            error="The AI service is not configured yet. Add LLM_API_KEY to the app secrets.",
         )
 
+    base_url = str(config.get_setting("LLM_BASE_URL")).rstrip("/")
+    limit = min(
+        max_tokens or config.get_int("LLM_MAX_OUTPUT_TOKENS", 600),
+        800,
+    )
     payload = {
-        "model": provider.model,
+        "model": config.get_setting("LLM_MODEL"),
         "messages": messages,
-        provider.token_param: limit,
+        "max_completion_tokens": limit,
     }
     effort = config.get_setting("LLM_REASONING_EFFORT")
-    if provider.send_reasoning and effort:
+    if effort:
         payload["reasoning_effort"] = effort
 
     try:
         response = requests.post(
-            f"{provider.base_url}/chat/completions",
+            f"{base_url}/chat/completions",
             headers={
-                "Authorization": f"Bearer {provider.api_key}",
+                "Authorization": f"Bearer {key}",
                 "Content-Type": "application/json",
             },
             json=payload,
             timeout=config.get_int("LLM_TIMEOUT_SECONDS", 60),
         )
     except requests.exceptions.Timeout:
-        return _fail(provider, "The AI service took too long to answer. Please try again."), True
+        return LLMResult(
+            ok=False,
+            error="The AI service took too long to answer. Please try again.",
+        )
     except requests.exceptions.RequestException:
-        return _fail(provider, "Could not reach the AI service. Check your internet connection."), True
+        return LLMResult(
+            ok=False,
+            error="Could not reach the AI service. Check your internet connection.",
+        )
 
     if response.status_code != 200:
-        status = response.status_code
-        fallbackable = status in (401, 402, 403, 429) or status >= 500
-        return _fail(provider, _friendly_http_error(status)), fallbackable
+        return LLMResult(
+            ok=False,
+            error=_friendly_http_error(response.status_code),
+        )
 
     try:
         data = response.json()
@@ -147,32 +93,33 @@ def _call(provider, messages, limit):
         completion_tokens = int(usage.get("completion_tokens") or 0)
         finish_reason = choice.get("finish_reason")
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-        return _fail(provider, "The AI service sent a reply the app could not read."), False
+        return LLMResult(
+            ok=False,
+            error="The AI service sent a reply the app could not read.",
+        )
 
     if not text:
         if finish_reason == "length":
-            message = "The answer ran out of space before it was finished. Please try a shorter or simpler request."
-        else:
-            message = "The AI service returned an empty answer. Please try again."
-        result = _fail(provider, message)
-        result.prompt_tokens = prompt_tokens
-        result.completion_tokens = completion_tokens
-        return result, False
+            return LLMResult(
+                ok=False,
+                error=(
+                    "The answer ran out of space before it was finished. "
+                    "Please try a shorter or simpler request."
+                ),
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+            )
+        return LLMResult(
+            ok=False,
+            error="The AI service returned an empty answer. Please try again.",
+        )
 
-    return (
-        LLMResult(
-            ok=True,
-            text=text,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            provider=provider.name,
-        ),
-        False,
+    return LLMResult(
+        ok=True,
+        text=text,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
     )
-
-
-def _fail(provider, message):
-    return LLMResult(ok=False, error=message, provider=provider.name)
 
 
 def _friendly_http_error(status):
